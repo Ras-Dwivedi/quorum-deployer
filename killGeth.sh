@@ -1,2 +1,33 @@
-ps aux|grep geth |awk {'print$2'}
-sudo kill -9 $(ps aux|grep geth |awk {'print$2'})
+#!/bin/bash
+# Gracefully stop all running Geth (GoQuorum) processes.
+
+set -e
+
+PIDS=$(pgrep -f 'geth' || true)
+
+if [[ -z "$PIDS" ]]; then
+    echo "No geth processes found."
+    exit 0
+fi
+
+echo "Sending SIGTERM to geth PIDs: $PIDS"
+kill -15 $PIDS
+
+# Give processes up to 10 s to shut down cleanly
+for i in $(seq 1 10); do
+    REMAINING=$(pgrep -f 'geth' || true)
+    if [[ -z "$REMAINING" ]]; then
+        echo "All geth processes stopped cleanly."
+        exit 0
+    fi
+    sleep 1
+done
+
+# Force-kill anything still alive
+REMAINING=$(pgrep -f 'geth' || true)
+if [[ -n "$REMAINING" ]]; then
+    echo "Force-killing remaining geth PIDs: $REMAINING"
+    kill -9 $REMAINING
+fi
+
+echo "Done."
